@@ -1,0 +1,12 @@
+{
+  "name": "TAXI — Актау",
+  "short_name": "TAXI",
+  "description": "Демонстрационное приложение заказа такси в Актау",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f5cf25",
+  "icons": [
+    {"src": "./assets/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}
