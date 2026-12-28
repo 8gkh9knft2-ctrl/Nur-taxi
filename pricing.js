@@ -1,50 +1,85 @@
 
-const TAXI_TARIFFS = {
-  economy: { name: "Эконом", base: 700, perKm: 120 },
-  comfort: { name: "Комфорт", base: 1100, perKm: 170 },
-  business: { name: "Бизнес", base: 1800, perKm: 250 }
-};
+/* NUR TAXI — тарифы и расчёт стоимости */
 
-let selectedTariff = "economy";
-let currentDistance = 0;
+const TaxiPricing = (() => {
 
-function calculateTaxiPrice(distance, tariff) {
-  const settings = TAXI_TARIFFS[tariff];
-  if (!settings) return 700;
-  return Math.round(settings.base + distance * settings.perKm);
-}
+  const tariffs = {
+    economy: {
+      id: "economy",
+      name: "Эконом",
+      icon: "🚕",
+      basePrice: 500,
+      pricePerKm: 100,
+      minimum: 700,
+      description: "Выгодная поездка"
+    },
 
-function formatTaxiPrice(price) {
-  return Math.round(price).toLocaleString("ru-RU") + " ₸";
-}
+    comfort: {
+      id: "comfort",
+      name: "Комфорт",
+      icon: "🚙",
+      basePrice: 800,
+      pricePerKm: 150,
+      minimum: 1100,
+      description: "Больше комфорта"
+    },
 
-function updateTaxiPrices(distance) {
-  currentDistance = distance || 0;
+    business: {
+      id: "business",
+      name: "Бизнес",
+      icon: "🚘",
+      basePrice: 1300,
+      pricePerKm: 220,
+      minimum: 1800,
+      description: "Премиальный класс"
+    },
 
-  Object.keys(TAXI_TARIFFS).forEach(key => {
-    const element = document.getElementById(key + "Price");
-    if (element) {
-      element.textContent = "от " + formatTaxiPrice(
-        calculateTaxiPrice(currentDistance, key)
-      );
+    van: {
+      id: "van",
+      name: "Минивэн",
+      icon: "🚐",
+      basePrice: 1600,
+      pricePerKm: 260,
+      minimum: 2200,
+      description: "Для большой компании"
     }
-  });
+  };
 
-  const total = document.getElementById("totalPrice");
-  if (total) {
-    total.textContent = formatTaxiPrice(
-      calculateTaxiPrice(currentDistance, selectedTariff)
-    );
+  function getTariffs() {
+    return tariffs;
   }
-}
 
-function selectTaxiTariff(tariff) {
-  if (!TAXI_TARIFFS[tariff]) return;
-  selectedTariff = tariff;
+  function getTariff(id) {
+    return tariffs[id] || tariffs.economy;
+  }
 
-  document.querySelectorAll(".tariff-card").forEach(card => {
-    card.classList.toggle("selected", card.dataset.tariff === tariff);
-  });
+  function calculate(id, distanceKm) {
+    const tariff = getTariff(id);
+    const distance = Math.max(0, Number(distanceKm) || 0);
 
-  updateTaxiPrices(currentDistance);
-}
+    const calculated =
+      tariff.basePrice + distance * tariff.pricePerKm;
+
+    return Math.round(
+      Math.max(tariff.minimum, calculated) / 10
+    ) * 10;
+  }
+
+  function formatPrice(price) {
+    return Number(price).toLocaleString("ru-RU") + " ₸";
+  }
+
+  function estimateDuration(distanceKm) {
+    const distance = Math.max(0, Number(distanceKm) || 0);
+    return Math.max(4, Math.ceil(distance * 2.5));
+  }
+
+  return {
+    getTariffs,
+    getTariff,
+    calculate,
+    formatPrice,
+    estimateDuration
+  };
+
+})();
