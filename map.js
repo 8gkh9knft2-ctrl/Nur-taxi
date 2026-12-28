@@ -1,123 +1,223 @@
 
-let taxiMap;
-let taxiRouteLayer;
-let taxiStartMarker;
-let taxiEndMarker;
-let taxiDistanceKm = 0;
+/* NUR TAXI — карта, маршрут и движение автомобиля */
 
-const AKTAU_CENTER = [43.6532, 51.1605];
+const TaxiMap = (() => {
+  let map = null;
+  let routeLayer = null;
+  let pickupMarker = null;
+  let destinationMarker = null;
+  let carMarker = null;
+  let routePoints = [];
+  let animationFrame = null;
+  let currentPosition = 0;
 
-function initTaxiMap() {
-  const mapElement = document.getElementById("map");
-  if (!mapElement || !window.L) {
-    console.error("Карта Leaflet не загрузилась");
-    return;
+  const AKTAU = [43.6532, 51.1605];
+
+  function init() {
+    const element = document.getElementById("map");
+    if (!element || !window.L || map) return;
+
+    map = L.map("map").setView(AKTAU, 13);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "© OpenStreetMap contributors",
+      maxZoom: 19
+    }).addTo(map);
+
+    setTimeout(() => map.invalidateSize(), 300);
   }
 
-  taxiMap = L.map("map").setView(AKTAU_CENTER, 13);
+  async function findAddress(address) {
+    const response = await fetch(
+      "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" +
+      encodeURIComponent(address + ", Aktau, Kazakhstan")
+    );
 
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: "&copy; OpenStreetMap"
-  }).addTo(taxiMap);
+    if (!response.ok) throw new Error("Ошибка поиска адреса");
 
-  taxiStartMarker = L.marker(AKTAU_CENTER).addTo(taxiMap)
-    .bindPopup("Точка отправления");
+    const results = await response.json();
 
-  taxiRouteLayer = L.layerGroup().addTo(taxiMap);
+    if (!results.length) {
+      throw new Error("Адрес не найден: " + address);
+    }
 
-  setTimeout(() => taxiMap.invalidateSize(), 300);
-}
-
-async function findTaxiAddress(address) {
-  const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&q="
-    + encodeURIComponent(address + ", Казахстан");
-
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("Ошибка поиска адреса");
-
-  const results = await response.json();
-  if (!results.length) throw new Error("Адрес не найден");
-
-  return [
-    Number(results[0].lat),
-    Number(results[0].lon)
-  ];
-}
-
-async function buildTaxiRoute(from, to) {
-  if (!taxiMap) throw new Error("Карта ещё загружается");
-
-  const start = await findTaxiAddress(from);
-  const end = await findTaxiAddress(to);
-
-  const url = `https://router.project-osrm.org/route/v1/driving/${start[1]},${start[0]};${end[1]},${end[0]}?overview=full&geometries=geojson`;
-
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("Не удалось построить маршрут");
-
-  const data = await response.json();
-
-  if (!data.routes || !data.routes.length) {
-    throw new Error("Маршрут не найден");
+    return [
+      Number(results[0].lat),
+      Number(results[0].lon)
+    ];
   }
 
-  const route = data.routes[0];
-  taxiDistanceKm = route.distance / 1000;
+  async function getRoute(start, end) {
+    const url =
+      "https://router.project-osrm.org/route/v1/driving/" +
+      start[1] + "," + start[0] + ";" +
+      end[1] + "," + end[0] +
+      "?overview=full&geometries=geojson";
 
-  taxiRouteLayer.clearLayers();
+    const response = await fetch(url);
 
-  if (taxiEndMarker) taxiMap.removeLayer(taxiEndMarker);
+    if (!response.ok) throw new Error("Не удалось построить маршрут");
 
-  const coordinates = route.geometry.coordinates.map(point => [
-    point[1], point[0]
-  ]);
+    const data = await response.json();
 
-  L.polyline(coordinates, {
-    color: "#e6b900",
-    weight: 6,
-    opacity: 0.9
-  }).addTo(taxiRouteLayer);
+    if (!data.routes || !data.routes.length) {
+      throw new Error("Маршрут не найден");
+    }
 
-  taxiEndMarker = L.marker(end).addTo(taxiMap)
-    .bindPopup("Точка назначения");
+    const route = data.routes[0];
 
-  taxiStartMarker.setLatLng(start);
+    return {
+      points: route.geometry.coordinates.map(point => [
+        point[1],
+        point[0]
+      ]),
+      distanceKm: route.distance / 1000,
+      durationMin: Math.ceil(route.duration / 60)
+    };
+  }
 
-  taxiMap.fitBounds(L.latLngBounds(start, end), {
-    padding: [35, 35]
-  });
+  function clearRoute() {
+    if (!map) return;
+
+    [routeLayer, pickupMarker, destinationMarker, carMarker].forEach(layer => {
+      if (layer) map.removeLayer(layer);
+    });
+
+    routeLayer = null;
+    pickupMarker = null;
+    destinationMarker = null;
+    carMarker = null;
+    routePoints = [];
+    stopMovement();
+  }
+
+  async function buildRoute(fromAddress, toAddress) {
+    init();
+
+    if (!map) throw new Error("Карта не загрузилась");
+
+    const start = await findAddress(fromAddress);
+    const end = await findAddress(toAddress);
+
+    const route = await getRoute(start, end);
+
+    clearRoute();
+
+    routePoints = route.points;
+
+    routeLayer = L.polyline(route.points, {
+      color: "#e6b800",
+      weight: 6,
+      opacity: 0.9
+    }).addTo(map);
+
+    pickupMarker = L.marker(start).addTo(map)
+      .bindPopup("📍 Отправление");
+
+    destinationMarker = L.marker(end).addTo(map)
+      .bindPopup("🏁 Прибытие");
+
+    map.fitBounds(routeLayer.getBounds(), {
+      padding: [30, 30]
+    });
+
+    return route;
+  }
+
+  function showCar(position) {
+    if (!map || !routePoints.length) return;
+
+    const point = routePoints[position];
+
+    if (!carMarker) {
+      carMarker = L.marker(point, {
+        icon: L.divIcon({
+          className: "taxi-map-car",
+          html: '<div style="font-size:29px;text-shadow:0 2px 5px #fff">🚕</div>',
+          iconSize: [36, 36],
+          iconAnchor: [18, 18]
+        }),
+        zIndexOffset: 1000
+      }).addTo(map);
+    } else {
+      carMarker.setLatLng(point);
+    }
+
+    map.panTo(point, { animate: true, duration: 0.3 });
+  }
+
+  function moveCar(options = {}) {
+    stopMovement();
+
+    if (!routePoints.length || routePoints.length < 2) return;
+
+    const duration = options.duration || 15000;
+    const startTime = performance.now();
+
+    currentPosition = 0;
+
+    function animate(now) {
+      const progress = Math.min((now - startTime) / duration, 1);
+
+      const index = Math.min(
+        Math.floor(progress * (routePoints.length - 1)),
+        routePoints.length - 1
+      );
+
+      if (index !== currentPosition || progress === 0) {
+        currentPosition = index;
+        showCar(index);
+      }
+
+      if (progress < 1) {
+        animationFrame = requestAnimationFrame(animate);
+      } else {
+        animationFrame = null;
+        showCar(routePoints.length - 1);
+      }
+    }
+
+    animationFrame = requestAnimationFrame(animate);
+  }
+
+  function stopMovement() {
+    if (animationFrame !== null) {
+      cancelAnimationFrame(animationFrame);
+      animationFrame = null;
+    }
+  }
+
+  function setCarAtStart() {
+    if (!routePoints.length) return;
+    currentPosition = 0;
+    showCar(0);
+  }
+
+  function setCarAtEnd() {
+    if (!routePoints.length) return;
+    currentPosition = routePoints.length - 1;
+    showCar(currentPosition);
+  }
+
+  function resize() {
+    if (map) {
+      setTimeout(() => map.invalidateSize(), 200);
+    }
+  }
+
+  function getMap() {
+    return map;
+  }
 
   return {
-    distance: taxiDistanceKm,
-    minutes: Math.round(route.duration / 60)
+    init,
+    buildRoute,
+    moveCar,
+    stopMovement,
+    setCarAtStart,
+    setCarAtEnd,
+    clearRoute,
+    resize,
+    getMap
   };
-}
-
-function locateTaxiUser() {
-  if (!navigator.geolocation) {
-    alert("Геолокация не поддерживается");
-    return;
-  }
-
-  navigator.geolocation.getCurrentPosition(position => {
-    const point = [
-      position.coords.latitude,
-      position.coords.longitude
-    ];
-
-    taxiMap.setView(point, 16);
-    taxiStartMarker.setLatLng(point)
-      .bindPopup("Ваше местоположение")
-      .openPopup();
-
-    document.getElementById("fromInput").value = "Моё местоположение";
-  }, () => {
-    alert("Не удалось определить местоположение. Проверь разрешение браузера.");
-  }, {
-    enableHighAccuracy: true,
-    timeout: 10000
-  });
-}
-
-document.addEventListener("DOMContentLoaded", initTaxiMap);
+})();
