@@ -2,206 +2,115 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffd400">
-<title>NUR TAXI</title>
-<link rel="stylesheet" href="./style.css">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ffc400">
+  <title>NUR TAXI</title>
+
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body>
-<div class="app">
 
-<header class="topbar">
-  <div class="brand">NUR <span>TAXI</span></div>
-  <div class="top-actions">
-    <span class="city">📍 Актау</span>
-    <button id="languageBtn" class="icon-btn">RU</button>
-  </div>
-</header>
+  <header class="app-header">
+    <div class="logo">NUR <span>TAXI</span></div>
+    <button id="profileBtn" class="profile-button">Профиль</button>
+  </header>
 
-<div class="mode-switch">
-  <button class="mode active" data-mode="passenger">👤 Пассажир</button>
-  <button class="mode" data-mode="driver">🚕 Водитель</button>
-  <button class="mode" data-mode="admin">⚙️ Админ</button>
-</div>
+  <main class="container">
 
-<main>
+    <section id="passengerScreen" class="screen active">
 
-<!-- ПАССАЖИР -->
-<section id="passengerScreen" class="screen active">
-  <div class="welcome">
-    <div>
-      <p class="eyebrow">NUR TAXI · АКТАУ</p>
       <h1>Куда поедем?</h1>
-      <p class="muted">Закажите поездку за пару нажатий</p>
-    </div>
-    <div class="welcome-car">🚕</div>
-  </div>
+      <p class="subtitle">Закажите поездку по Актау</p>
 
-  <div id="map"></div>
+      <div class="panel">
+        <label for="fromAddress">Откуда</label>
+        <input id="fromAddress" type="text"
+          placeholder="Введите адрес отправления">
 
-  <div class="panel">
-    <h2>Ваш маршрут</h2>
-    <label class="address-field">
-      <span class="green-dot"></span>
-      <input id="fromAddress" value="Актау, 14 микрорайон" placeholder="Откуда?">
-    </label>
-    <label class="address-field">
-      <span class="red-dot"></span>
-      <input id="toAddress" placeholder="Куда направляемся?">
-    </label>
-    <button id="myLocationBtn" class="light-btn">◎ Моё местоположение</button>
-  </div>
+        <label for="toAddress">Куда</label>
+        <input id="toAddress" type="text"
+          placeholder="Введите адрес назначения">
 
-  <div class="panel">
-    <h2>Выберите автомобиль</h2>
-    <div class="tariff-list">
-      <button class="tariff active" data-tariff="economy">
-        <span>🚕</span><b>Эконом</b><small>от 700 ₸</small>
-      </button>
-      <button class="tariff" data-tariff="comfort">
-        <span>🚙</span><b>Комфорт</b><small>от 1100 ₸</small>
-      </button>
-      <button class="tariff" data-tariff="business">
-        <span>🚘</span><b>Бизнес</b><small>от 1800 ₸</small>
-      </button>
-      <button class="tariff" data-tariff="van">
-        <span>🚐</span><b>Минивэн</b><small>от 2200 ₸</small>
-      </button>
-    </div>
+        <button id="myLocationBtn" class="secondary">
+          Моя геопозиция
+        </button>
+      </div>
 
-    <div class="price-row">
-      <span>Предварительная стоимость</span>
-      <strong id="passengerPrice">700 ₸</strong>
-    </div>
-    <label class="payment-field">
-      Оплата
-      <select id="paymentMethod">
-        <option value="Наличные">Наличные</option>
-        <option value="Kaspi (демо)">Kaspi (демо)</option>
-      </select>
-    </label>
-    <button id="createOrderBtn" class="main-btn">Заказать такси</button>
-    <p class="demo-note">Демонстрационная версия · Без реальных платежей</p>
-  </div>
+      <h2>Выберите тариф</h2>
 
-  <div class="panel">
-    <div class="panel-heading">
-      <h2>Моя поездка</h2>
-      <span id="passengerStatus" class="status-badge">Нет заказа</span>
-    </div>
-    <div id="passengerTrip">
-      <p class="muted">Здесь появится информация о вашей поездке.</p>
-    </div>
-    <button id="cancelOrderBtn" class="danger-btn hidden">Отменить заказ</button>
-  </div>
+      <div class="tariff-list">
+        <button class="tariff active" data-tariff="economy">
+          <span>🚕 Эконом</span>
+          <b>от 500 ₸</b>
+        </button>
 
-  <div class="panel">
-    <h2>История поездок</h2>
-    <div id="passengerHistory">
-      <p class="muted">Поездок пока нет.</p>
-    </div>
-  </div>
-</section>
+        <button class="tariff" data-tariff="comfort">
+          <span>🚘 Комфорт</span>
+          <b>от 700 ₸</b>
+        </button>
 
-<!-- ВОДИТЕЛЬ -->
-<section id="driverScreen" class="screen">
-  <div class="welcome">
-    <div>
-      <p class="eyebrow">КАБИНЕТ ВОДИТЕЛЯ</p>
-      <h1>Здравствуйте, Азамат!</h1>
-      <p class="muted">Hyundai Accent · 777 NUR 12</p>
-    </div>
-    <div class="welcome-car">🚖</div>
-  </div>
+        <button class="tariff" data-tariff="business">
+          <span>🚖 Бизнес</span>
+          <b>от 1200 ₸</b>
+        </button>
 
-  <div class="panel driver-profile">
-    <div class="driver-avatar">👨🏻</div>
-    <div>
-      <strong>Азамат С.</strong>
-      <p class="muted">⭐ 4.9 · Водитель NUR TAXI</p>
-    </div>
-    <span class="online-label">● Онлайн</span>
-  </div>
+        <button class="tariff" data-tariff="van">
+          <span>🚐 Минивэн</span>
+          <b>от 1500 ₸</b>
+        </button>
+      </div>
 
-  <div class="panel">
-    <div class="panel-heading">
-      <h2>Новые заказы</h2>
-      <span class="status-badge" id="newOrdersCount">0</span>
-    </div>
-    <div id="driverOrders">
-      <p class="muted">Новых заказов пока нет.</p>
-    </div>
-  </div>
+      <div class="panel">
+        <h2>Оплата</h2>
+        <select id="paymentMethod">
+          <option value="Наличными">Наличными</option>
+          <option value="Kaspi QR">Kaspi QR</option>
+          <option value="Картой">Картой</option>
+        </select>
 
-  <div class="panel">
-    <h2>Текущая поездка</h2>
-    <div id="driverCurrentTrip">
-      <p class="muted">Вы ещё не приняли заказ.</p>
-    </div>
-    <div id="driverControls" class="hidden">
-      <button id="arrivedBtn" class="main-btn">Я на месте</button>
-      <button id="startTripBtn" class="main-btn">Начать поездку</button>
-      <button id="finishTripBtn" class="main-btn">Завершить поездку</button>
-    </div>
-  </div>
+        <div class="price-row">
+          <span>Стоимость поездки</span>
+          <strong id="passengerPrice">500 ₸</strong>
+        </div>
 
-  <div class="panel">
-    <h2>Мои показатели</h2>
-    <div class="stats-grid">
-      <div><strong id="driverCompleted">0</strong><small>Поездки</small></div>
-      <div><strong id="driverIncome">0 ₸</strong><small>Заработано</small></div>
-      <div><strong>4.9 ⭐</strong><small>Рейтинг</small></div>
-    </div>
-  </div>
-</section>
+        <button id="createOrderBtn" class="primary">
+          Заказать такси
+        </button>
+      </div>
 
-<!-- АДМИНИСТРАТОР -->
-<section id="adminScreen" class="screen">
-  <div class="welcome">
-    <div>
-      <p class="eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</p>
-      <h1>Администратор</h1>
-      <p class="muted">Управление NUR TAXI</p>
-    </div>
-    <div class="welcome-car">⚙️</div>
-  </div>
+      <div id="map"></div>
 
-  <div class="stats-grid admin-stats">
-    <div><strong id="adminTotal">0</strong><small>Всего заказов</small></div>
-    <div><strong id="adminActive">0</strong><small>Активные</small></div>
-    <div><strong id="adminDone">0</strong><small>Завершённые</small></div>
-  </div>
+      <section class="panel">
+        <h2>Моя поездка</h2>
+        <div id="passengerStatus">Нет активного заказа</div>
+        <div id="passengerTrip"></div>
 
-  <div class="panel">
-    <h2>Управление заказами</h2>
-    <div id="adminOrders">
-      <p class="muted">Заказов пока нет.</p>
-    </div>
-  </div>
+        <button id="cancelOrderBtn" class="danger hidden">
+          Отменить заказ
+        </button>
+      </section>
 
-  <div class="panel">
-    <h2>Водители</h2>
-    <div class="driver-profile">
-      <div class="driver-avatar">👨🏻</div>
-      <div><strong>Азамат С.</strong><p class="muted">Hyundai Accent · 777 NUR 12</p></div>
-      <span class="online-label">● Онлайн</span>
-    </div>
-  </div>
-</section>
+      <section class="panel">
+        <h2>История поездок</h2>
+        <div id="passengerHistory">
+          Пока поездок нет
+        </div>
+      </section>
 
-</main>
-</div>
+    </section>
 
-<div id="toast" class="toast"></div>
+  </main>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="./pricing.js"></script>
-<script src="./orders.js"></script>
-<script src="./map.js"></script>
-<script src="./driver.js"></script>
-<script src="./admin.js"></script>
-<script src="./app.js"></script>
+  <div id="toast" class="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="./pricing.js"></script>
+  <script src="./orders.js"></script>
+  <script src="./map.js"></script>
+  <script src="./app.js"></script>
+
 </body>
 </html>
