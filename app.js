@@ -4,22 +4,17 @@ const TaxiApp = (() => {
 
   let selectedTariff = "economy";
   let currentOrderId = null;
-  let toastTimer = null;
+  let toastTimer;
 
   function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#039;"
-    })[char]);
+    return String(value ?? "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;",
+      '"': "&quot;", "'": "&#039;"
+    })[c]);
   }
 
   function showToast(message) {
     const toast = $("toast");
-    if (!toast) return;
-
     toast.textContent = message;
     toast.classList.add("show");
 
@@ -32,108 +27,106 @@ const TaxiApp = (() => {
   window.showToast = showToast;
 
   function statusText(status) {
-    const statuses = {
+    return ({
       new: "Ищем водителя",
       accepted: "Водитель принял заказ",
-      arrived: "Водитель ожидает вас",
-      in_trip: "Вы едете",
+      arrived: "Водитель на месте",
+      in_trip: "Поездка началась",
       completed: "Поездка завершена",
       cancelled: "Заказ отменён"
-    };
-
-    return statuses[status] || "Статус неизвестен";
+    })[status] || "Неизвестный статус";
   }
 
   function getCurrentOrder() {
     const orders = TaxiOrders.getAll();
 
     if (currentOrderId) {
-      const found = orders.find(order => order.id === currentOrderId);
-      if (found) return found;
+      const saved = orders.find(o => o.id === currentOrderId);
+      if (saved) return saved;
     }
 
-    return orders.find(order =>
-      ["new", "accepted", "arrived", "in_trip"].includes(order.status)
+    return orders.find(o =>
+      ["new", "accepted", "arrived", "in_trip"].includes(o.status)
     ) || null;
   }
 
   function renderPassenger() {
     const order = getCurrentOrder();
-    const status = $("passengerStatus");
-    const trip = $("passengerTrip");
-    const cancel = $("cancelOrderBtn");
 
     if (!order) {
-      status.textContent = "Нет активного заказа";
-      trip.innerHTML = "";
-      cancel.classList.add("hidden");
+      $("passengerStatus").textContent = "Нет активного заказа";
+      $("passengerTrip").innerHTML = "";
+      $("cancelOrderBtn").classList.add("hidden");
       return;
     }
 
     currentOrderId = order.id;
 
-    status.textContent = statusText(order.status);
+    const driver = order.driver;
 
-    trip.innerHTML = `
+    $("passengerStatus").textContent = statusText(order.status);
+
+    $("passengerTrip").innerHTML = `
+      <p><b>Номер заказа:</b> ${escapeHTML(order.id)}</p>
       <p><b>Откуда:</b> ${escapeHTML(order.from)}</p>
       <p><b>Куда:</b> ${escapeHTML(order.to)}</p>
       <p><b>Тариф:</b> ${escapeHTML(order.tariff)}</p>
-      <p><b>Стоимость:</b> ${escapeHTML(order.price)} ₸</p>
+      <p><b>Стоимость:</b> ${Number(order.price).toLocaleString("ru-RU")} ₸</p>
       <p><b>Оплата:</b> ${escapeHTML(order.payment)}</p>
-      ${order.driver ? `<p><b>Водитель:</b> ${escapeHTML(order.driver)}</p>` : ""}
-      ${order.car ? `<p><b>Автомобиль:</b> ${escapeHTML(order.car)}</p>` : ""}
-      ${order.plate ? `<p><b>Номер:</b> ${escapeHTML(order.plate)}</p>` : ""}
+      ${driver ? `
+        <p><b>Водитель:</b> ${escapeHTML(driver.name)}</p>
+        <p><b>Автомобиль:</b> ${escapeHTML(driver.car)}</p>
+        <p><b>Госномер:</b> ${escapeHTML(driver.plate)}</p>
+      ` : ""}
     `;
 
-    if (["new", "accepted"].includes(order.status)) {
-      cancel.classList.remove("hidden");
-    } else {
-      cancel.classList.add("hidden");
-    }
+    $("cancelOrderBtn").classList.toggle(
+      "hidden",
+      !["new", "accepted"].includes(order.status)
+    );
   }
 
   function renderHistory() {
-    const container = $("passengerHistory");
     const orders = TaxiOrders.getAll();
+    const container = $("passengerHistory");
 
     if (!orders.length) {
-      container.textContent = "Пока поездок нет";
+      container.textContent = "История поездок пуста";
       return;
     }
 
     container.innerHTML = orders.map(order => `
       <div class="history-item">
         <b>${escapeHTML(order.from)} → ${escapeHTML(order.to)}</b>
-        <p>${escapeHTML(order.price)} ₸</p>
+        <p>${Number(order.price).toLocaleString("ru-RU")} ₸</p>
         <small>${statusText(order.status)}</small>
       </div>
     `).join("");
   }
 
   function updatePrice() {
-    const from = $("fromAddress").value.trim();
-    const to = $("toAddress").value.trim();
-
-    const price = TaxiPricing.calculate(
-      selectedTariff,
-      from,
-      to
-    );
+    const tariff = TaxiPricing.getTariff(selectedTariff);
+    const price = TaxiPricing.calculate(selectedTariff, 0);
 
     $("passengerPrice").textContent =
-      TaxiPricing.formatPrice(price) + " ₸";
+      Number(price).toLocaleString("ru-RU") + " ₸";
+
+    document.querySelectorAll("[data-tariff]").forEach(button => {
+      button.classList.toggle(
+        "active",
+        button.dataset.tariff === selectedTariff
+      );
+    });
   }
 
   function setupTariffs() {
     document.querySelectorAll("[data-tariff]").forEach(button => {
       button.addEventListener("click", () => {
         selectedTariff = button.dataset.tariff;
-
-        document.querySelectorAll("[data-tariff]").forEach(item => {
-          item.classList.toggle("active", item === button);
-        });
-
         updatePrice();
+
+        const tariff = TaxiPricing.getTariff(selectedTariff);
+        showToast("Выбран тариф: " + tariff.name);
       });
     });
   }
@@ -143,7 +136,7 @@ const TaxiApp = (() => {
     const to = $("toAddress").value.trim();
 
     if (!from || !to) {
-      showToast("Введите адрес отправления и назначения");
+      showToast("Укажите оба адреса");
       return;
     }
 
@@ -156,47 +149,53 @@ const TaxiApp = (() => {
     button.disabled = true;
     button.textContent = "Создаём заказ...";
 
-    let route = null;
-
     try {
-      route = await TaxiMap.buildRoute(from, to);
+      let distance = 0;
+
+      try {
+        const route = await TaxiMap.buildRoute(from, to);
+        distance = route.distanceKm || 0;
+      } catch (error) {
+        console.warn("Маршрут недоступен:", error);
+      }
+
+      const price = TaxiPricing.calculate(
+        selectedTariff,
+        distance
+      );
+
+      const order = TaxiOrders.create({
+        from,
+        to,
+        tariff: TaxiPricing.getTariff(selectedTariff).name,
+        price,
+        payment: $("paymentMethod").value
+      });
+
+      currentOrderId = order.id;
+
+      renderPassenger();
+      renderHistory();
+
+      if (distance > 0) {
+        showToast("Заказ создан! Маршрут построен.");
+      } else {
+        showToast("Заказ создан. Не удалось загрузить маршрут.");
+      }
     } catch (error) {
-      console.warn("Маршрут не построен:", error);
+      console.error(error);
+      showToast("Ошибка создания заказа");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Заказать такси";
     }
-
-    const price = route && route.distanceKm
-      ? TaxiPricing.calculate(selectedTariff, route.distanceKm)
-      : TaxiPricing.calculate(selectedTariff, from, to);
-
-    const order = TaxiOrders.create({
-      from,
-      to,
-      tariff: selectedTariff,
-      price,
-      payment: $("paymentMethod").value
-    });
-
-    currentOrderId = order.id;
-
-    renderPassenger();
-    renderHistory();
-
-    if (route) {
-      showToast("Заказ создан! Ищем водителя.");
-    } else {
-      showToast("Заказ создан. Маршрут карты не загрузился.");
-    }
-
-    button.disabled = false;
-    button.textContent = "Заказать такси";
   }
 
   function cancelOrder() {
     const order = getCurrentOrder();
-
     if (!order) return;
 
-    if (!confirm("Вы действительно хотите отменить заказ?")) return;
+    if (!confirm("Отменить заказ?")) return;
 
     TaxiOrders.cancel(order.id);
     currentOrderId = null;
@@ -209,24 +208,70 @@ const TaxiApp = (() => {
     showToast("Заказ отменён");
   }
 
-  function setupProfile() {
-    $("profileBtn").addEventListener("click", () => {
-      const orders = TaxiOrders.getAll();
-      const completed = orders.filter(o => o.status === "completed").length;
+  function openProfile() {
+    const orders = TaxiOrders.getAll();
+    const completed = orders.filter(o => o.status === "completed").length;
+    const name = localStorage.getItem("nur_taxi_passenger_name") || "Пассажир";
 
-      alert(
-        "ПРОФИЛЬ ПАССАЖИРА\n\n" +
-        "NUR TAXI\n" +
-        "Завершённых поездок: " + completed + "\n\n" +
-        "Демо-профиль"
-      );
-    });
+    const oldModal = $("profileModal");
+    if (oldModal) oldModal.remove();
+
+    const modal = document.createElement("div");
+    modal.id = "profileModal";
+
+    modal.innerHTML = `
+      <div class="profile-overlay">
+        <div class="profile-card">
+          <button class="profile-close" id="closeProfile">✕</button>
+          <div class="profile-avatar">👤</div>
+          <h2>Мой профиль</h2>
+          <label for="profileName">Ваше имя</label>
+          <input id="profileName" value="${escapeHTML(name)}"
+            placeholder="Введите имя">
+          <div class="profile-stats">
+            <div>
+              <b>${orders.length}</b>
+              <span>Заказов</span>
+            </div>
+            <div>
+              <b>${completed}</b>
+              <span>Завершено</span>
+            </div>
+          </div>
+          <button class="primary" id="saveProfile">Сохранить</button>
+          <p class="profile-note">NUR TAXI · Профиль пассажира</p>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    $("closeProfile").onclick = () => modal.remove();
+
+    modal.querySelector(".profile-overlay").onclick = event => {
+      if (event.target.classList.contains("profile-overlay")) {
+        modal.remove();
+      }
+    };
+
+    $("saveProfile").onclick = () => {
+      const newName = $("profileName").value.trim();
+
+      if (!newName) {
+        showToast("Введите имя");
+        return;
+      }
+
+      localStorage.setItem("nur_taxi_passenger_name", newName);
+      modal.remove();
+      showToast("Профиль сохранён");
+    };
   }
 
   function setupLocation() {
     $("myLocationBtn").addEventListener("click", () => {
       if (!navigator.geolocation) {
-        showToast("Геолокация не поддерживается");
+        showToast("Геолокация недоступна");
         return;
       }
 
@@ -240,40 +285,27 @@ const TaxiApp = (() => {
           $("fromAddress").value =
             `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
 
-          if (window.TaxiMap && TaxiMap.getMap()) {
+          if (TaxiMap.getMap()) {
             TaxiMap.getMap().setView([lat, lon], 16);
           }
 
-          updatePrice();
-          showToast("Местоположение определено");
+          showToast("Координаты получены");
         },
-        () => showToast("Не удалось определить местоположение"),
+        () => showToast("Разрешите доступ к геолокации"),
         { enableHighAccuracy: true, timeout: 10000 }
       );
     });
-  }
-
-  function startCarMovement() {
-    TaxiMap.setCarAtStart();
-    TaxiMap.moveCar({ duration: 15000 });
-  }
-
-  function stopCarMovement() {
-    TaxiMap.stopMovement();
   }
 
   function init() {
     TaxiMap.init();
 
     setupTariffs();
-    setupProfile();
     setupLocation();
 
+    $("profileBtn").addEventListener("click", openProfile);
     $("createOrderBtn").addEventListener("click", createOrder);
     $("cancelOrderBtn").addEventListener("click", cancelOrder);
-
-    $("fromAddress").addEventListener("input", updatePrice);
-    $("toAddress").addEventListener("input", updatePrice);
 
     window.addEventListener("nurTaxiOrdersChanged", () => {
       renderPassenger();
@@ -284,16 +316,10 @@ const TaxiApp = (() => {
     renderHistory();
     updatePrice();
 
-    setTimeout(() => TaxiMap.resize(), 300);
+    setTimeout(() => TaxiMap.resize(), 500);
   }
 
-  return {
-    init,
-    renderPassenger,
-    renderHistory,
-    startCarMovement,
-    stopCarMovement
-  };
+  return { init };
 })();
 
 window.TaxiApp = TaxiApp;
