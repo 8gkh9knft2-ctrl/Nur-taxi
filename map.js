@@ -10,6 +10,8 @@ const TaxiMap = (() => {
   let routeCoordinates = [];
   let animationFrame = null;
 
+  let lastRoute = null;
+
   function init() {
     if (map) return;
 
@@ -23,34 +25,62 @@ const TaxiMap = (() => {
       }
     ).addTo(map);
 
-    fromMarker = L.marker(AKTAU)
-      .addTo(map)
-      .bindPopup("Точка отправления");
-
-    setTimeout(resize, 300);
+    setTimeout(resize, 400);
   }
 
   function resize() {
     if (map) map.invalidateSize();
   }
 
+  function isCoordinates(text) {
+    return /^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(text);
+  }
+
   async function findAddress(address) {
-    const query = address + ", Актау, Казахстан";
+    const text = String(address).trim();
+
+    if (isCoordinates(text)) {
+      const parts = text.split(",");
+      const lat = Number(parts[0]);
+      const lon = Number(parts[1]);
+
+      if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lon) ||
+        lat < -90 || lat > 90 ||
+        lon < -180 || lon > 180
+      ) {
+        throw new Error("Некорректные координаты");
+      }
+
+      return [lat, lon];
+    }
+
+    if (/^актау$/i.test(text)) {
+      return AKTAU;
+    }
+
+    const query = text + ", Актау, Казахстан";
 
     const url =
-      "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=kz&q=" +
-      encodeURIComponent(query);
+      "https://nominatim.openstreetmap.org/search?" +
+      new URLSearchParams({
+        format: "jsonv2",
+        limit: "1",
+        countrycodes: "kz",
+        q: query
+      });
 
     const response = await fetch(url);
 
     if (!response.ok) {
-      throw new Error("Сервис поиска адресов недоступен");
+      throw new Error("Поиск адресов временно недоступен");
     }
 
     const results = await response.json();
 
     if (!results.length) {
-      throw new Error("Адрес не найден. Уточните адрес в Актау.");
+      throw new Error("Адрес не найден: " + text);
     }
 
     return [
@@ -59,70 +89,161 @@ const TaxiMap = (() => {
     ];
   }
 
-  async function buildRoute(from, to) {
-    if (!map) init();
-
-    const start = await findAddress(from);
-    const finish = await findAddress(to);
-
-    const url =
-      `https://router.project-osrm.org/route/v1/driving/` +
-      `${start[1]},${start[0]};${finish[1]},${finish[0]}` +
-      `?overview=full&geometries=geojson`;
-
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      throw new Error("Не удалось построить маршрут");
-    }
-
-    const data = await response.json();
-
-    if (data.code !== "Ok" || !data.routes.length) {
-      throw new Error("Маршрут между адресами не найден");
-    }
-
-    const route = data.routes[0];
-
-    routeCoordinates = route.geometry.coordinates.map(point => [
-      point[1],
-      point[0]
-    ]);
+  function clearRoute() {
+    stopMovement();
 
     if (routeLayer) map.removeLayer(routeLayer);
+    if (fromMarker) map.removeLayer(fromMarker);
     if (toMarker) map.removeLayer(toMarker);
+    if (carMarker) map.removeLayer(carMarker);
 
-    fromMarker.setLatLng(start);
+    routeLayer = null;
+    fromMarker = null;
+    toMarker = null;
+    carMarker = null;
+    routeCoordinates = [];
+    lastRoute = null;
+  }
+
+  function drawRoute(points, start, finish, isDemo) {
+    clearRoute();
+
+    routeCoordinates = points;
+
+    fromMarker = L.marker(start)
+      .addTo(map)
+      .bindPopup("А — Отправление");
 
     toMarker = L.marker(finish)
       .addTo(map)
-      .bindPopup("Точка Б — назначение");
+      .bindPopup("Б — Назначение");
 
-    routeLayer = L.geoJSON(route.geometry, {
-      style: {
-        color: "#f5cf25",
-        weight: 7,
-        opacity: 1
-      }
+    routeLayer = L.polyline(points, {
+      color: "#f5c400",
+      weight: 7,
+      opacity: 0.95,
+      lineCap: "round"
     }).addTo(map);
 
     map.fitBounds(routeLayer.getBounds(), {
       padding: [35, 35]
     });
 
-    if (carMarker) {
-      map.removeLayer(carMarker);
-      carMarker = null;
+    if (isDemo) {
+      routeLayer.bindPopup("Демонстрационный маршрут");
+    }
+  }
+
+  function makeDemoRoute(start, finish) {
+    const points = [];
+
+    const latDiff = finish[0] - start[0];
+    const lonDiff = finish[1] - start[1];
+
+    const distance = Math.sqrt(
+      latDiff * latDiff + lonDiff * lonDiff
+    );
+
+    const steps = Math.max(
+      20,
+      Math.min(100, Math.round(distance * 10000))
+    );
+
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+
+      const curve = Math.sin(t * Math.PI) * 0.0015;
+
+      points.push([
+        start[0] + latDiff * t + curve,
+        start[1] + lonDiff * t + curve
+      ]);
     }
 
-    const distanceKm = route.distance / 1000;
-    const durationMin = route.duration / 60;
+    return points;
+  }
+
+  async function getRoadRoute(start, finish) {
+    const url =
+      "https://router.project-osrm.org/route/v1/driving/" +
+      `${start[1]},${start[0]};${finish[1]},${finish[0]}` +
+      "?overview=full&geometries=geojson";
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error("Сервис маршрутов недоступен");
+    }
+
+    const data = await response.json();
+
+    if (
+      data.code !== "Ok" ||
+      !data.routes ||
+      !data.routes.length
+    ) {
+      throw new Error("Дорожный маршрут не найден");
+    }
+
+    const route = data.routes[0];
 
     return {
-      points: routeCoordinates,
-      distanceKm,
-      durationMin
+      points: route.geometry.coordinates.map(point => [
+        point[1],
+        point[0]
+      ]),
+      distanceKm: route.distance / 1000,
+      durationMin: route.duration / 60
     };
+  }
+
+  async function buildRoute(from, to) {
+    if (!map) init();
+
+    const start = await findAddress(from);
+    const finish = await findAddress(to);
+
+    let result;
+    let demo = false;
+
+    try {
+      result = await getRoadRoute(start, finish);
+    } catch (error) {
+      console.warn("OSRM:", error);
+
+      demo = true;
+
+      const points = makeDemoRoute(start, finish);
+
+      let distance = 0;
+
+      for (let i = 1; i < points.length; i++) {
+        distance += map.distance(
+          points[i - 1],
+          points[i]
+        );
+      }
+
+      result = {
+        points,
+        distanceKm: distance / 1000,
+        durationMin: distance / 1000 / 30 * 60
+      };
+    }
+
+    drawRoute(
+      result.points,
+      start,
+      finish,
+      demo
+    );
+
+    lastRoute = {
+      ...result,
+      isDemo: demo
+    };
+
+    return lastRoute;
   }
 
   function setCarAtStart() {
@@ -132,8 +253,8 @@ const TaxiMap = (() => {
 
     carMarker = L.marker(routeCoordinates[0], {
       icon: L.divIcon({
-        className: "taxi-car-marker",
-        html: "🚕",
+        className: "taxi-car-icon",
+        html: '<div style="font-size:30px">🚕</div>',
         iconSize: [35, 35],
         iconAnchor: [17, 17]
       })
@@ -151,9 +272,15 @@ const TaxiMap = (() => {
     const started = performance.now();
 
     function animate(now) {
-      const progress = Math.min((now - started) / duration, 1);
+      const progress = Math.min(
+        (now - started) / duration,
+        1
+      );
+
       const index = Math.min(
-        Math.floor(progress * (routeCoordinates.length - 1)),
+        Math.floor(
+          progress * (routeCoordinates.length - 1)
+        ),
         routeCoordinates.length - 1
       );
 
@@ -163,6 +290,8 @@ const TaxiMap = (() => {
 
       if (progress < 1) {
         animationFrame = requestAnimationFrame(animate);
+      } else {
+        animationFrame = null;
       }
     }
 
@@ -184,32 +313,27 @@ const TaxiMap = (() => {
     );
   }
 
-  function clearRoute() {
-    stopMovement();
-
-    if (routeLayer) map.removeLayer(routeLayer);
-    if (toMarker) map.removeLayer(toMarker);
-    if (carMarker) map.removeLayer(carMarker);
-
-    routeLayer = null;
-    toMarker = null;
-    carMarker = null;
-    routeCoordinates = [];
-  }
-
   function getMap() {
     return map;
+  }
+
+  function getLastRoute() {
+    return lastRoute;
   }
 
   return {
     init,
     resize,
     buildRoute,
+    findAddress,
     moveCar,
     stopMovement,
     setCarAtStart,
     setCarAtEnd,
     clearRoute,
-    getMap
+    getMap,
+    getLastRoute
   };
 })();
+
+window.TaxiMap = TaxiMap;
