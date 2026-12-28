@@ -1,117 +1,128 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5cf25">
-  <meta name="description" content="TAXI — демонстрационное приложение заказа поездок в Актау.">
-  <title>TAXI — Актау</title>
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="./css/style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5cf25">
+<title>NUR TAXI — Актау</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <main class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="./" aria-label="TAXI — главная">
-        <span class="brand-mark">T</span><span>TAXI</span>
-      </a>
-      <div class="city-pill"><span class="live-dot"></span> Актау</div>
-      <button class="avatar-button" id="profileButton" aria-label="Профиль">А</button>
-    </header>
+<main class="app-shell">
 
-    <section class="map-wrap" aria-label="Карта Актау">
-      <div id="map"></div>
-      <button class="locate-button" id="locateButton" title="Моё местоположение" aria-label="Моё местоположение">◎</button>
-      <div class="map-caption"><span class="map-caption-dot"></span> Деморежим · карта Актау</div>
-    </section>
+<header class="topbar">
+  <a class="brand" href="./">
+    <span class="brand-mark">N</span>
+    <span>NUR TAXI</span>
+  </a>
+  <div class="city-pill">● Актау</div>
+  <button class="avatar-button" id="profileButton">N</button>
+</header>
 
-    <section class="booking-panel">
-      <div class="panel-heading">
-        <div>
-          <p class="eyebrow">ПОЕЗДКА ПО ГОРОДУ</p>
-          <h1>Куда едем?</h1>
-        </div>
-        <span class="demo-badge">DEMO 0.1</span>
-      </div>
+<section class="map-wrap">
+  <div id="map"></div>
+  <button class="locate-button" id="locateButton">◎</button>
+  <div class="map-caption">Карта Актау · DEMO</div>
+</section>
 
-      <div class="route-fields">
-        <div class="route-rail"><span class="origin-dot"></span><span class="rail-line"></span><span class="destination-dot"></span></div>
-        <label class="address-field">
-          <span>ОТКУДА</span>
-          <input id="fromInput" autocomplete="off" value="Актау, Казахстан" placeholder="Адрес отправления">
-          <button class="clear-field" data-clear="fromInput" aria-label="Очистить">×</button>
-        </label>
-        <label class="address-field">
-          <span>КУДА</span>
-          <input id="toInput" autocomplete="off" placeholder="Введите адрес назначения">
-          <button class="clear-field" data-clear="toInput" aria-label="Очистить">×</button>
-        </label>
-      </div>
+<section class="booking-panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">ПОЕЗДКА ПО ГОРОДУ</p>
+      <h1>Куда едем?</h1>
+    </div>
+    <span class="demo-badge">DEMO 0.1</span>
+  </div>
 
-      <div class="quick-destinations">
-        <button class="quick-chip" data-destination="Набережная, Актау">Набережная</button>
-        <button class="quick-chip" data-destination="ТРЦ Актау, Актау">ТРЦ</button>
-        <button class="quick-chip" data-destination="Аэропорт Актау">Аэропорт</button>
-      </div>
+  <div class="route-fields">
+    <div class="route-rail">
+      <span class="origin-dot"></span>
+      <span class="rail-line"></span>
+      <span class="destination-dot"></span>
+    </div>
+    <label class="address-field">
+      <span>ОТКУДА</span>
+      <input id="fromInput" value="Актау, Казахстан" placeholder="Откуда">
+      <button class="clear-field" data-clear="fromInput">×</button>
+    </label>
+    <label class="address-field">
+      <span>КУДА</span>
+      <input id="toInput" placeholder="Введите адрес назначения">
+      <button class="clear-field" data-clear="toInput">×</button>
+    </label>
+  </div>
 
-      <div class="section-row">
-        <h2>Выберите тариф</h2>
-        <span class="muted">примерные цены</span>
-      </div>
-      <div class="tariff-list" id="tariffList">
-        <button class="tariff-card selected" data-tariff="economy">
-          <span class="car-emoji">🚕</span><span class="tariff-info"><b>Эконом</b><small>На каждый день</small></span><b class="tariff-price" id="economyPrice">от 700 ₸</b>
-        </button>
-        <button class="tariff-card" data-tariff="comfort">
-          <span class="car-emoji">🚙</span><span class="tariff-info"><b>Комфорт</b><small>Больше пространства</small></span><b class="tariff-price" id="comfortPrice">от 1 100 ₸</b>
-        </button>
-        <button class="tariff-card" data-tariff="business">
-          <span class="car-emoji">🚘</span><span class="tariff-info"><b>Бизнес</b><small>Повышенный комфорт</small></span><b class="tariff-price" id="businessPrice">от 1 800 ₸</b>
-        </button>
-      </div>
+  <div class="quick-destinations">
+    <button class="quick-chip" data-destination="Набережная, Актау">Набережная</button>
+    <button class="quick-chip" data-destination="ТРЦ Актау, Актау">ТРЦ</button>
+    <button class="quick-chip" data-destination="Аэропорт Актау">Аэропорт</button>
+  </div>
 
-      <div class="trip-summary">
-        <div><span class="muted">Расстояние по маршруту</span><b id="distanceValue">—</b></div>
-        <div class="summary-price"><span class="muted">Стоимость</span><b id="totalPrice">от 700 ₸</b></div>
-      </div>
-      <button class="order-button" id="orderButton">Заказать такси <span>→</span></button>
-      <p class="disclaimer">Демонстрационный заказ. Водитель и реальная оплата не подключены.</p>
-    </section>
+  <div class="section-row">
+    <h2>Выберите тариф</h2>
+    <span class="muted">Примерные цены</span>
+  </div>
 
-    <nav class="bottom-nav" aria-label="Навигация">
-      <button class="nav-item active" data-tab="ride"><span>⌖</span>Поездка</button>
-      <button class="nav-item" data-tab="orders"><span>▤</span>Заказы</button>
-      <button class="nav-item" data-tab="profile"><span>◉</span>Профиль</button>
-    </nav>
-  </main>
+  <div class="tariff-list" id="tariffList">
+    <button class="tariff-card selected" data-tariff="economy">
+      🚕 <span class="tariff-info"><b>Эконом</b><small>На каждый день</small></span>
+      <b class="tariff-price" id="economyPrice">от 700 ₸</b>
+    </button>
+    <button class="tariff-card" data-tariff="comfort">
+      🚙 <span class="tariff-info"><b>Комфорт</b><small>Больше пространства</small></span>
+      <b class="tariff-price" id="comfortPrice">от 1100 ₸</b>
+    </button>
+    <button class="tariff-card" data-tariff="business">
+      🚘 <span class="tariff-info"><b>Бизнес</b><small>Повышенный комфорт</small></span>
+      <b class="tariff-price" id="businessPrice">от 1800 ₸</b>
+    </button>
+  </div>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="trip-summary">
+    <div><span class="muted">Расстояние</span><b id="distanceValue">—</b></div>
+    <div class="summary-price"><span class="muted">Стоимость</span><b id="totalPrice">от 700 ₸</b></div>
+  </div>
 
-  <dialog class="modal" id="orderModal">
-    <div class="modal-icon">✓</div>
-    <p class="eyebrow">ЗАКАЗ СОЗДАН</p>
-    <h2>Поездка оформлена!</h2>
-    <p class="modal-description" id="modalDescription"></p>
-    <div class="order-status"><span class="status-dot"></span> Ожидание водителя (демо)</div>
-    <button class="order-button" id="closeModal">Отлично</button>
-  </dialog>
+  <button class="order-button" id="orderButton">
+    Заказать такси <span>→</span>
+  </button>
+  <p class="disclaimer">Демонстрационный заказ. Реальные водители и оплата не подключены.</p>
+</section>
 
-  <dialog class="modal" id="infoModal">
-    <div class="modal-icon">T</div>
-    <p class="eyebrow">TAXI · ВЕРСИЯ 0.1</p>
-    <h2 id="infoTitle">Профиль</h2>
-    <p class="modal-description" id="infoDescription">Это демонстрационный прототип приложения TAXI для города Актау.</p>
-    <button class="order-button" id="closeInfo">Закрыть</button>
-  </dialog>
+<nav class="bottom-nav">
+  <button class="nav-item active" data-tab="ride">⌖ Поездка</button>
+  <button class="nav-item" data-tab="orders">▤ Заказы</button>
+  <button class="nav-item" data-tab="profile">◉ Профиль</button>
+</nav>
+</main>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="./js/map.js"></script>
-  <script src="./js/pricing.js"></script>
-  <script src="./js/orders.js"></script>
-  <script src="./js/app.js"></script>
+<div class="toast" id="toast"></div>
+
+<dialog class="modal" id="orderModal">
+  <div class="modal-icon">✓</div>
+  <p class="eyebrow">ЗАКАЗ СОЗДАН</p>
+  <h2>Поездка оформлена!</h2>
+  <p class="modal-description" id="modalDescription"></p>
+  <div class="order-status">Ожидание водителя (демо)</div>
+  <button class="order-button" id="closeModal">Отлично</button>
+</dialog>
+
+<dialog class="modal" id="infoModal">
+  <div class="modal-icon">N</div>
+  <p class="eyebrow">NUR TAXI · 0.1</p>
+  <h2 id="infoTitle">Профиль</h2>
+  <p class="modal-description" id="infoDescription">Демонстрационное приложение NUR TAXI для города Актау.</p>
+  <button class="order-button" id="closeInfo">Закрыть</button>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="./map.js"></script>
+<script src="./pricing.js"></script>
+<script src="./orders.js"></script>
+<script src="./app.js"></script>
 </body>
 </html>
