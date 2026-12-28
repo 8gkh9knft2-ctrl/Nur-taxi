@@ -1,44 +1,56 @@
 
-/* NUR TAXI — карта, маршрут и движение автомобиля */
-
 const TaxiMap = (() => {
-  let map = null;
-  let routeLayer = null;
-  let pickupMarker = null;
-  let destinationMarker = null;
-  let carMarker = null;
-  let routePoints = [];
-  let animationFrame = null;
-  let currentPosition = 0;
-
   const AKTAU = [43.6532, 51.1605];
 
+  let map = null;
+  let routeLayer = null;
+  let fromMarker = null;
+  let toMarker = null;
+  let carMarker = null;
+  let routeCoordinates = [];
+  let animationFrame = null;
+
   function init() {
-    const element = document.getElementById("map");
-    if (!element || !window.L || map) return;
+    if (map) return;
 
     map = L.map("map").setView(AKTAU, 13);
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "© OpenStreetMap contributors",
-      maxZoom: 19
-    }).addTo(map);
+    L.tileLayer(
+      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        maxZoom: 19,
+        attribution: "© OpenStreetMap"
+      }
+    ).addTo(map);
 
-    setTimeout(() => map.invalidateSize(), 300);
+    fromMarker = L.marker(AKTAU)
+      .addTo(map)
+      .bindPopup("Точка отправления");
+
+    setTimeout(resize, 300);
+  }
+
+  function resize() {
+    if (map) map.invalidateSize();
   }
 
   async function findAddress(address) {
-    const response = await fetch(
-      "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" +
-      encodeURIComponent(address + ", Aktau, Kazakhstan")
-    );
+    const query = address + ", Актау, Казахстан";
 
-    if (!response.ok) throw new Error("Ошибка поиска адреса");
+    const url =
+      "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=kz&q=" +
+      encodeURIComponent(query);
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error("Сервис поиска адресов недоступен");
+    }
 
     const results = await response.json();
 
     if (!results.length) {
-      throw new Error("Адрес не найден: " + address);
+      throw new Error("Адрес не найден. Уточните адрес в Актау.");
     }
 
     return [
@@ -47,133 +59,110 @@ const TaxiMap = (() => {
     ];
   }
 
-  async function getRoute(start, end) {
+  async function buildRoute(from, to) {
+    if (!map) init();
+
+    const start = await findAddress(from);
+    const finish = await findAddress(to);
+
     const url =
-      "https://router.project-osrm.org/route/v1/driving/" +
-      start[1] + "," + start[0] + ";" +
-      end[1] + "," + end[0] +
-      "?overview=full&geometries=geojson";
+      `https://router.project-osrm.org/route/v1/driving/` +
+      `${start[1]},${start[0]};${finish[1]},${finish[0]}` +
+      `?overview=full&geometries=geojson`;
 
     const response = await fetch(url);
 
-    if (!response.ok) throw new Error("Не удалось построить маршрут");
+    if (!response.ok) {
+      throw new Error("Не удалось построить маршрут");
+    }
 
     const data = await response.json();
 
-    if (!data.routes || !data.routes.length) {
-      throw new Error("Маршрут не найден");
+    if (data.code !== "Ok" || !data.routes.length) {
+      throw new Error("Маршрут между адресами не найден");
     }
 
     const route = data.routes[0];
 
+    routeCoordinates = route.geometry.coordinates.map(point => [
+      point[1],
+      point[0]
+    ]);
+
+    if (routeLayer) map.removeLayer(routeLayer);
+    if (toMarker) map.removeLayer(toMarker);
+
+    fromMarker.setLatLng(start);
+
+    toMarker = L.marker(finish)
+      .addTo(map)
+      .bindPopup("Точка Б — назначение");
+
+    routeLayer = L.geoJSON(route.geometry, {
+      style: {
+        color: "#f5cf25",
+        weight: 7,
+        opacity: 1
+      }
+    }).addTo(map);
+
+    map.fitBounds(routeLayer.getBounds(), {
+      padding: [35, 35]
+    });
+
+    if (carMarker) {
+      map.removeLayer(carMarker);
+      carMarker = null;
+    }
+
+    const distanceKm = route.distance / 1000;
+    const durationMin = route.duration / 60;
+
     return {
-      points: route.geometry.coordinates.map(point => [
-        point[1],
-        point[0]
-      ]),
-      distanceKm: route.distance / 1000,
-      durationMin: Math.ceil(route.duration / 60)
+      points: routeCoordinates,
+      distanceKm,
+      durationMin
     };
   }
 
-  function clearRoute() {
-    if (!map) return;
+  function setCarAtStart() {
+    if (!map || !routeCoordinates.length) return;
 
-    [routeLayer, pickupMarker, destinationMarker, carMarker].forEach(layer => {
-      if (layer) map.removeLayer(layer);
-    });
+    if (carMarker) map.removeLayer(carMarker);
 
-    routeLayer = null;
-    pickupMarker = null;
-    destinationMarker = null;
-    carMarker = null;
-    routePoints = [];
-    stopMovement();
-  }
-
-  async function buildRoute(fromAddress, toAddress) {
-    init();
-
-    if (!map) throw new Error("Карта не загрузилась");
-
-    const start = await findAddress(fromAddress);
-    const end = await findAddress(toAddress);
-
-    const route = await getRoute(start, end);
-
-    clearRoute();
-
-    routePoints = route.points;
-
-    routeLayer = L.polyline(route.points, {
-      color: "#e6b800",
-      weight: 6,
-      opacity: 0.9
+    carMarker = L.marker(routeCoordinates[0], {
+      icon: L.divIcon({
+        className: "taxi-car-marker",
+        html: "🚕",
+        iconSize: [35, 35],
+        iconAnchor: [17, 17]
+      })
     }).addTo(map);
-
-    pickupMarker = L.marker(start).addTo(map)
-      .bindPopup("📍 Отправление");
-
-    destinationMarker = L.marker(end).addTo(map)
-      .bindPopup("🏁 Прибытие");
-
-    map.fitBounds(routeLayer.getBounds(), {
-      padding: [30, 30]
-    });
-
-    return route;
-  }
-
-  function showCar(position) {
-    if (!map || !routePoints.length) return;
-
-    const point = routePoints[position];
-
-    if (!carMarker) {
-      carMarker = L.marker(point, {
-        icon: L.divIcon({
-          className: "taxi-map-car",
-          html: '<div style="font-size:29px;text-shadow:0 2px 5px #fff">🚕</div>',
-          iconSize: [36, 36],
-          iconAnchor: [18, 18]
-        }),
-        zIndexOffset: 1000
-      }).addTo(map);
-    } else {
-      carMarker.setLatLng(point);
-    }
-
-    map.panTo(point, { animate: true, duration: 0.3 });
   }
 
   function moveCar(options = {}) {
     stopMovement();
 
-    if (!routePoints.length || routePoints.length < 2) return;
+    if (!routeCoordinates.length) return;
+
+    setCarAtStart();
 
     const duration = options.duration || 15000;
-    const startTime = performance.now();
-
-    currentPosition = 0;
+    const started = performance.now();
 
     function animate(now) {
-      const progress = Math.min((now - startTime) / duration, 1);
-
+      const progress = Math.min((now - started) / duration, 1);
       const index = Math.min(
-        Math.floor(progress * (routePoints.length - 1)),
-        routePoints.length - 1
+        Math.floor(progress * (routeCoordinates.length - 1)),
+        routeCoordinates.length - 1
       );
 
-      if (index !== currentPosition || progress === 0) {
-        currentPosition = index;
-        showCar(index);
+      if (carMarker) {
+        carMarker.setLatLng(routeCoordinates[index]);
       }
 
       if (progress < 1) {
         animationFrame = requestAnimationFrame(animate);
-      } else {
-        animationFrame = null;
-        showCar(routePoints.length - 1);
       }
     }
 
@@ -187,22 +176,25 @@ const TaxiMap = (() => {
     }
   }
 
-  function setCarAtStart() {
-    if (!routePoints.length) return;
-    currentPosition = 0;
-    showCar(0);
-  }
-
   function setCarAtEnd() {
-    if (!routePoints.length) return;
-    currentPosition = routePoints.length - 1;
-    showCar(currentPosition);
+    if (!carMarker || !routeCoordinates.length) return;
+
+    carMarker.setLatLng(
+      routeCoordinates[routeCoordinates.length - 1]
+    );
   }
 
-  function resize() {
-    if (map) {
-      setTimeout(() => map.invalidateSize(), 200);
-    }
+  function clearRoute() {
+    stopMovement();
+
+    if (routeLayer) map.removeLayer(routeLayer);
+    if (toMarker) map.removeLayer(toMarker);
+    if (carMarker) map.removeLayer(carMarker);
+
+    routeLayer = null;
+    toMarker = null;
+    carMarker = null;
+    routeCoordinates = [];
   }
 
   function getMap() {
@@ -211,13 +203,13 @@ const TaxiMap = (() => {
 
   return {
     init,
+    resize,
     buildRoute,
     moveCar,
     stopMovement,
     setCarAtStart,
     setCarAtEnd,
     clearRoute,
-    resize,
     getMap
   };
 })();
