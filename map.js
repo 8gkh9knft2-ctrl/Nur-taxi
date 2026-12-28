@@ -1,68 +1,123 @@
-/* TAXI Demo: Leaflet + OpenStreetMap + public demo routing/geocoding services. */
-const AKTAU = [43.6532, 51.1605];
-let taxiMap, routeLayer, fromMarker, toMarker;
-let fromPoint = [...AKTAU];
-let toPoint = null;
-let routeKm = null;
+
+let taxiMap;
+let taxiRouteLayer;
+let taxiStartMarker;
+let taxiEndMarker;
+let taxiDistanceKm = 0;
+
+const AKTAU_CENTER = [43.6532, 51.1605];
 
 function initTaxiMap() {
-  taxiMap = L.map("map", { zoomControl: false }).setView(AKTAU, 13);
+  const mapElement = document.getElementById("map");
+  if (!mapElement || !window.L) {
+    console.error("Карта Leaflet не загрузилась");
+    return;
+  }
+
+  taxiMap = L.map("map").setView(AKTAU_CENTER, 13);
+
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    attribution: "&copy; OpenStreetMap"
   }).addTo(taxiMap);
-  L.control.zoom({ position: "topright" }).addTo(taxiMap);
-  fromMarker = L.marker(AKTAU).addTo(taxiMap).bindPopup("Точка отправления");
+
+  taxiStartMarker = L.marker(AKTAU_CENTER).addTo(taxiMap)
+    .bindPopup("Точка отправления");
+
+  taxiRouteLayer = L.layerGroup().addTo(taxiMap);
+
+  setTimeout(() => taxiMap.invalidateSize(), 300);
 }
 
-async function geocodeAddress(query) {
-  const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=kz&q=" + encodeURIComponent(query + ", Актау");
-  const response = await fetch(url, { headers: { "Accept": "application/json" } });
-  if (!response.ok) throw new Error("Не удалось найти адрес");
-  const results = await response.json();
-  if (!results.length) throw new Error("Адрес не найден. Попробуйте уточнить его.");
-  return [Number(results[0].lat), Number(results[0].lon)];
-}
+async function findTaxiAddress(address) {
+  const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&q="
+    + encodeURIComponent(address + ", Казахстан");
 
-async function buildRoute(from, to) {
-  const url = `https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson`;
   const response = await fetch(url);
-  if (!response.ok) throw new Error("Сервис маршрутов временно недоступен");
+  if (!response.ok) throw new Error("Ошибка поиска адреса");
+
+  const results = await response.json();
+  if (!results.length) throw new Error("Адрес не найден");
+
+  return [
+    Number(results[0].lat),
+    Number(results[0].lon)
+  ];
+}
+
+async function buildTaxiRoute(from, to) {
+  if (!taxiMap) throw new Error("Карта ещё загружается");
+
+  const start = await findTaxiAddress(from);
+  const end = await findTaxiAddress(to);
+
+  const url = `https://router.project-osrm.org/route/v1/driving/${start[1]},${start[0]};${end[1]},${end[0]}?overview=full&geometries=geojson`;
+
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Не удалось построить маршрут");
+
   const data = await response.json();
-  if (data.code !== "Ok" || !data.routes.length) throw new Error("Маршрут не найден");
+
+  if (!data.routes || !data.routes.length) {
+    throw new Error("Маршрут не найден");
+  }
+
   const route = data.routes[0];
-  routeKm = route.distance / 1000;
-  if (routeLayer) taxiMap.removeLayer(routeLayer);
-  routeLayer = L.geoJSON(route.geometry, { style: { color: "#171717", weight: 5, opacity: .85 } }).addTo(taxiMap);
-  if (toMarker) taxiMap.removeLayer(toMarker);
-  toMarker = L.marker(to).addTo(taxiMap).bindPopup("Точка назначения");
-  taxiMap.fitBounds(routeLayer.getBounds(), { padding: [35, 35] });
-  document.getElementById("distanceValue").textContent = routeKm.toFixed(1) + " км";
-  updatePrices();
+  taxiDistanceKm = route.distance / 1000;
+
+  taxiRouteLayer.clearLayers();
+
+  if (taxiEndMarker) taxiMap.removeLayer(taxiEndMarker);
+
+  const coordinates = route.geometry.coordinates.map(point => [
+    point[1], point[0]
+  ]);
+
+  L.polyline(coordinates, {
+    color: "#e6b900",
+    weight: 6,
+    opacity: 0.9
+  }).addTo(taxiRouteLayer);
+
+  taxiEndMarker = L.marker(end).addTo(taxiMap)
+    .bindPopup("Точка назначения");
+
+  taxiStartMarker.setLatLng(start);
+
+  taxiMap.fitBounds(L.latLngBounds(start, end), {
+    padding: [35, 35]
+  });
+
+  return {
+    distance: taxiDistanceKm,
+    minutes: Math.round(route.duration / 60)
+  };
 }
 
-async function setDestination(address) {
-  const point = await geocodeAddress(address);
-  toPoint = point;
-  await buildRoute(fromPoint, toPoint);
+function locateTaxiUser() {
+  if (!navigator.geolocation) {
+    alert("Геолокация не поддерживается");
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(position => {
+    const point = [
+      position.coords.latitude,
+      position.coords.longitude
+    ];
+
+    taxiMap.setView(point, 16);
+    taxiStartMarker.setLatLng(point)
+      .bindPopup("Ваше местоположение")
+      .openPopup();
+
+    document.getElementById("fromInput").value = "Моё местоположение";
+  }, () => {
+    alert("Не удалось определить местоположение. Проверь разрешение браузера.");
+  }, {
+    enableHighAccuracy: true,
+    timeout: 10000
+  });
 }
 
-function setOrigin(point) {
-  fromPoint = point;
-  if (fromMarker) fromMarker.setLatLng(point);
-  if (toPoint) buildRoute(fromPoint, toPoint).catch(showToast);
-  else taxiMap.setView(point, 14);
-}
-
-function locateUser() {
-  if (!navigator.geolocation) return showToast("Геолокация не поддерживается браузером");
-  navigator.geolocation.getCurrentPosition(
-    position => {
-      const point = [position.coords.latitude, position.coords.longitude];
-      setOrigin(point);
-      showToast("Местоположение определено");
-    },
-    () => showToast("Не удалось получить геолокацию. Разрешите доступ в Safari."),
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
-}
+document.addEventListener("DOMContentLoaded", initTaxiMap);
