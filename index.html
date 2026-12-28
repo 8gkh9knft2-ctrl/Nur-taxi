@@ -3,332 +3,205 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffd400">
-<title>NUR TAXI — Актау</title>
-
+<title>NUR TAXI</title>
+<link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#f3f3f3;color:#171717;font-family:Arial,sans-serif}
-button,input,select{font:inherit}
-button{cursor:pointer;border:0}
-.app{max-width:520px;margin:auto;min-height:100vh;background:#fff;position:relative;padding-bottom:30px}
-header{background:#ffd400;padding:18px 20px;display:flex;align-items:center;justify-content:space-between}
-.logo{font-size:25px;font-weight:900;letter-spacing:-1px}
-.logo span{color:#fff;background:#171717;padding:3px 6px;border-radius:5px}
-.header-right{display:flex;gap:8px;align-items:center}
-.lang{background:#171717;color:#ffd400;padding:9px 12px;border-radius:10px;font-weight:bold}
-.location{padding:15px 18px 8px;font-size:13px;color:#777}
-#map{height:260px;margin:8px 14px;border-radius:17px;z-index:1}
-.section{padding:12px 18px}
-h2{font-size:21px;margin:8px 0 14px}
-.address{display:flex;align-items:center;gap:10px;background:#f3f3f3;padding:12px;border-radius:13px;margin-bottom:9px}
-.dot{width:11px;height:11px;border-radius:50%;background:#21a45b;flex-shrink:0}
-.dot.end{background:#e74636}
-.address input{border:0;background:transparent;outline:0;width:100%;font-size:15px;color:#171717}
-.tariffs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
-.tariff{border:2px solid #eee;border-radius:13px;padding:11px 3px;text-align:center;background:white}
-.tariff.active{border-color:#ffd400;background:#fff9d8}
-.car{font-size:25px}
-.tariff strong{display:block;font-size:12px;margin-top:5px}
-.tariff small{font-size:11px;color:#777}
-.price{font-weight:900;font-size:14px;margin-top:6px}
-.primary{background:#ffd400;color:#171717;width:100%;padding:16px;border-radius:14px;font-weight:900;font-size:16px;margin-top:15px}
-.secondary{background:#eee;padding:13px;border-radius:12px;width:100%;margin-top:9px;font-weight:bold}
-.info{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #eee;font-size:14px}
-.modal{display:none;position:fixed;inset:0;background:#0008;z-index:1000;align-items:flex-end;justify-content:center}
-.modal.show{display:flex}
-.sheet{background:#fff;width:100%;max-width:520px;border-radius:23px 23px 0 0;padding:23px 20px 35px;max-height:85vh;overflow:auto}
-.sheet h2{margin-top:0}
-.driver{display:flex;gap:14px;align-items:center;background:#f4f4f4;padding:15px;border-radius:15px;margin:15px 0}
-.avatar{font-size:38px}
-.muted{color:#777;font-size:13px}
-.status{text-align:center;padding:15px;background:#fff6cc;border-radius:13px;font-weight:bold}
-nav{display:flex;justify-content:space-around;border-top:1px solid #eee;padding:14px 5px;position:sticky;bottom:0;background:#fff}
-nav button{background:none;font-size:12px;color:#555}
-nav span{display:block;font-size:21px;margin-bottom:4px}
-.toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#171717;color:white;padding:13px 18px;border-radius:12px;display:none;z-index:2000;max-width:90%;text-align:center}
-</style>
 </head>
-
 <body>
 <div class="app">
 
-<header>
-  <div class="logo">NUR <span>TAXI</span></div>
-  <div class="header-right">
-    <span style="font-size:12px;font-weight:bold">АКТАУ</span>
-    <button class="lang" id="langBtn">RU</button>
+<header class="topbar">
+  <div class="brand">NUR <span>TAXI</span></div>
+  <div class="top-actions">
+    <span class="city">📍 Актау</span>
+    <button id="languageBtn" class="icon-btn">RU</button>
   </div>
 </header>
 
-<div class="location">📍 <span id="cityText">Ваш город — Актау</span></div>
-
-<div id="map"></div>
-
-<section class="section">
-  <h2 id="routeTitle">Куда едем?</h2>
-
-  <div class="address">
-    <span class="dot"></span>
-    <input id="from" placeholder="Откуда? Например, 14 микрорайон" value="Актау, 14 микрорайон">
-  </div>
-
-  <div class="address">
-    <span class="dot end"></span>
-    <input id="to" placeholder="Куда? Например, ТРК Актау">
-  </div>
-
-  <button class="secondary" id="geoBtn">◎ Моё местоположение</button>
-</section>
-
-<section class="section">
-  <h2 id="tariffTitle">Выберите тариф</h2>
-
-  <div class="tariffs">
-    <button class="tariff active" data-type="economy">
-      <div class="car">🚕</div><strong>Эконом</strong><small>4 мин</small><div class="price">700 ₸</div>
-    </button>
-    <button class="tariff" data-type="comfort">
-      <div class="car">🚙</div><strong>Комфорт</strong><small>5 мин</small><div class="price">1100 ₸</div>
-    </button>
-    <button class="tariff" data-type="business">
-      <div class="car">🚘</div><strong>Бизнес</strong><small>7 мин</small><div class="price">1800 ₸</div>
-    </button>
-    <button class="tariff" data-type="van">
-      <div class="car">🚐</div><strong>Минивэн</strong><small>8 мин</small><div class="price">2200 ₸</div>
-    </button>
-  </div>
-
-  <div class="info"><span id="paymentText">Способ оплаты</span><strong>
-    <select id="payment" style="border:0;background:white;font-weight:bold">
-      <option>Наличные</option>
-      <option>Kaspi (демо)</option>
-    </select>
-  </strong></div>
-
-  <div class="info"><span id="costText">Стоимость поездки</span><strong id="total">700 ₸</strong></div>
-
-  <button class="primary" id="orderBtn">Заказать такси</button>
-</section>
-
-<nav>
-  <button id="homeBtn"><span>🏠</span>Главная</button>
-  <button id="historyBtn"><span>🧾</span>Заказы</button>
-  <button id="profileBtn"><span>👤</span>Профиль</button>
-</nav>
+<div class="mode-switch">
+  <button class="mode active" data-mode="passenger">👤 Пассажир</button>
+  <button class="mode" data-mode="driver">🚕 Водитель</button>
+  <button class="mode" data-mode="admin">⚙️ Админ</button>
 </div>
 
-<div class="modal" id="modal">
-  <div class="sheet">
-    <h2 id="modalTitle">Ваш заказ</h2>
-    <div id="modalContent"></div>
-    <button class="primary" id="modalAction">Понятно</button>
-    <button class="secondary" id="closeModal">Закрыть</button>
+<main>
+
+<!-- ПАССАЖИР -->
+<section id="passengerScreen" class="screen active">
+  <div class="welcome">
+    <div>
+      <p class="eyebrow">NUR TAXI · АКТАУ</p>
+      <h1>Куда поедем?</h1>
+      <p class="muted">Закажите поездку за пару нажатий</p>
+    </div>
+    <div class="welcome-car">🚕</div>
   </div>
+
+  <div id="map"></div>
+
+  <div class="panel">
+    <h2>Ваш маршрут</h2>
+    <label class="address-field">
+      <span class="green-dot"></span>
+      <input id="fromAddress" value="Актау, 14 микрорайон" placeholder="Откуда?">
+    </label>
+    <label class="address-field">
+      <span class="red-dot"></span>
+      <input id="toAddress" placeholder="Куда направляемся?">
+    </label>
+    <button id="myLocationBtn" class="light-btn">◎ Моё местоположение</button>
+  </div>
+
+  <div class="panel">
+    <h2>Выберите автомобиль</h2>
+    <div class="tariff-list">
+      <button class="tariff active" data-tariff="economy">
+        <span>🚕</span><b>Эконом</b><small>от 700 ₸</small>
+      </button>
+      <button class="tariff" data-tariff="comfort">
+        <span>🚙</span><b>Комфорт</b><small>от 1100 ₸</small>
+      </button>
+      <button class="tariff" data-tariff="business">
+        <span>🚘</span><b>Бизнес</b><small>от 1800 ₸</small>
+      </button>
+      <button class="tariff" data-tariff="van">
+        <span>🚐</span><b>Минивэн</b><small>от 2200 ₸</small>
+      </button>
+    </div>
+
+    <div class="price-row">
+      <span>Предварительная стоимость</span>
+      <strong id="passengerPrice">700 ₸</strong>
+    </div>
+    <label class="payment-field">
+      Оплата
+      <select id="paymentMethod">
+        <option value="Наличные">Наличные</option>
+        <option value="Kaspi (демо)">Kaspi (демо)</option>
+      </select>
+    </label>
+    <button id="createOrderBtn" class="main-btn">Заказать такси</button>
+    <p class="demo-note">Демонстрационная версия · Без реальных платежей</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-heading">
+      <h2>Моя поездка</h2>
+      <span id="passengerStatus" class="status-badge">Нет заказа</span>
+    </div>
+    <div id="passengerTrip">
+      <p class="muted">Здесь появится информация о вашей поездке.</p>
+    </div>
+    <button id="cancelOrderBtn" class="danger-btn hidden">Отменить заказ</button>
+  </div>
+
+  <div class="panel">
+    <h2>История поездок</h2>
+    <div id="passengerHistory">
+      <p class="muted">Поездок пока нет.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ВОДИТЕЛЬ -->
+<section id="driverScreen" class="screen">
+  <div class="welcome">
+    <div>
+      <p class="eyebrow">КАБИНЕТ ВОДИТЕЛЯ</p>
+      <h1>Здравствуйте, Азамат!</h1>
+      <p class="muted">Hyundai Accent · 777 NUR 12</p>
+    </div>
+    <div class="welcome-car">🚖</div>
+  </div>
+
+  <div class="panel driver-profile">
+    <div class="driver-avatar">👨🏻</div>
+    <div>
+      <strong>Азамат С.</strong>
+      <p class="muted">⭐ 4.9 · Водитель NUR TAXI</p>
+    </div>
+    <span class="online-label">● Онлайн</span>
+  </div>
+
+  <div class="panel">
+    <div class="panel-heading">
+      <h2>Новые заказы</h2>
+      <span class="status-badge" id="newOrdersCount">0</span>
+    </div>
+    <div id="driverOrders">
+      <p class="muted">Новых заказов пока нет.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Текущая поездка</h2>
+    <div id="driverCurrentTrip">
+      <p class="muted">Вы ещё не приняли заказ.</p>
+    </div>
+    <div id="driverControls" class="hidden">
+      <button id="arrivedBtn" class="main-btn">Я на месте</button>
+      <button id="startTripBtn" class="main-btn">Начать поездку</button>
+      <button id="finishTripBtn" class="main-btn">Завершить поездку</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Мои показатели</h2>
+    <div class="stats-grid">
+      <div><strong id="driverCompleted">0</strong><small>Поездки</small></div>
+      <div><strong id="driverIncome">0 ₸</strong><small>Заработано</small></div>
+      <div><strong>4.9 ⭐</strong><small>Рейтинг</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- АДМИНИСТРАТОР -->
+<section id="adminScreen" class="screen">
+  <div class="welcome">
+    <div>
+      <p class="eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</p>
+      <h1>Администратор</h1>
+      <p class="muted">Управление NUR TAXI</p>
+    </div>
+    <div class="welcome-car">⚙️</div>
+  </div>
+
+  <div class="stats-grid admin-stats">
+    <div><strong id="adminTotal">0</strong><small>Всего заказов</small></div>
+    <div><strong id="adminActive">0</strong><small>Активные</small></div>
+    <div><strong id="adminDone">0</strong><small>Завершённые</small></div>
+  </div>
+
+  <div class="panel">
+    <h2>Управление заказами</h2>
+    <div id="adminOrders">
+      <p class="muted">Заказов пока нет.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Водители</h2>
+    <div class="driver-profile">
+      <div class="driver-avatar">👨🏻</div>
+      <div><strong>Азамат С.</strong><p class="muted">Hyundai Accent · 777 NUR 12</p></div>
+      <span class="online-label">● Онлайн</span>
+    </div>
+  </div>
+</section>
+
+</main>
 </div>
 
-<div class="toast" id="toast"></div>
+<div id="toast" class="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-const $=id=>document.getElementById(id);
-let selected="economy";
-let currentPrice=700;
-let orders=[];
-let driverTimer=null;
-let language="ru";
-
-const prices={economy:700,comfort:1100,business:1800,van:2200};
-const names={economy:"Эконом",comfort:"Комфорт",business:"Бизнес",van:"Минивэн"};
-
-const map=L.map("map").setView([43.6532,51.1605],13);
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
-  attribution:"© OpenStreetMap"
-}).addTo(map);
-
-let routeLine=null;
-let pickupMarker=null;
-let destinationMarker=null;
-
-function toast(message){
-  $("toast").textContent=message;
-  $("toast").style.display="block";
-  setTimeout(()=>$("toast").style.display="none",2600);
-}
-
-function showModal(title,content,actionText,callback){
-  $("modalTitle").textContent=title;
-  $("modalContent").innerHTML=content;
-  $("modalAction").textContent=actionText||"Понятно";
-  $("modalAction").onclick=()=>{
-    $("modal").classList.remove("show");
-    if(callback)callback();
-  };
-  $("modal").classList.add("show");
-}
-
-$("closeModal").onclick=()=>$("modal").classList.remove("show");
-
-document.querySelectorAll(".tariff").forEach(btn=>{
-  btn.onclick=()=>{
-    document.querySelectorAll(".tariff").forEach(x=>x.classList.remove("active"));
-    btn.classList.add("active");
-    selected=btn.dataset.type;
-    currentPrice=prices[selected];
-    $("total").textContent=currentPrice+" ₸";
-  };
-});
-
-async function findAddress(address){
-  const url="https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+
-    encodeURIComponent(address+", Актау, Казахстан");
-  const response=await fetch(url);
-  const data=await response.json();
-  if(!data.length)throw new Error("Адрес не найден");
-  return [Number(data[0].lat),Number(data[0].lon)];
-}
-
-$("geoBtn").onclick=()=>{
-  if(!navigator.geolocation){
-    toast("Геолокация недоступна");
-    return;
-  }
-  navigator.geolocation.getCurrentPosition(position=>{
-    const point=[position.coords.latitude,position.coords.longitude];
-    $("from").value="Моё местоположение";
-    map.setView(point,16);
-    if(pickupMarker)map.removeLayer(pickupMarker);
-    pickupMarker=L.marker(point).addTo(map).bindPopup("Вы здесь").openPopup();
-  },()=>toast("Разрешите доступ к геолокации"),{enableHighAccuracy:true});
-};
-
-async function buildRoute(){
-  const from=$("from").value.trim();
-  const to=$("to").value.trim();
-  if(!from||!to)throw new Error("Укажите адрес отправления и назначения");
-
-  let a,b;
-  if(from==="Моё местоположение"&&pickupMarker){
-    a=[pickupMarker.getLatLng().lat,pickupMarker.getLatLng().lng];
-  }else{
-    a=await findAddress(from);
-  }
-  b=await findAddress(to);
-
-  if(routeLine)map.removeLayer(routeLine);
-  if(pickupMarker)map.removeLayer(pickupMarker);
-  if(destinationMarker)map.removeLayer(destinationMarker);
-
-  pickupMarker=L.marker(a).addTo(map).bindPopup("Отправление");
-  destinationMarker=L.marker(b).addTo(map).bindPopup("Назначение");
-
-  routeLine=L.polyline([a,b],{color:"#e0ad00",weight:6}).addTo(map);
-  map.fitBounds(routeLine.getBounds(),{padding:[30,30]});
-}
-
-$("orderBtn").onclick=async()=>{
-  const btn=$("orderBtn");
-  btn.disabled=true;
-  btn.textContent="Проверяем адреса...";
-  try{
-    await buildRoute();
-    const order={
-      id:Date.now(),
-      from:$("from").value,
-      to:$("to").value,
-      tariff:names[selected],
-      price:currentPrice,
-      payment:$("payment").value,
-      date:new Date().toLocaleString("ru-RU")
-    };
-    orders.unshift(order);
-    showModal("Заказ принят!",`
-      <div class="status">🔎 Ищем ближайшего водителя...</div>
-      <div class="info"><span>Маршрут</span><strong>${order.from} → ${order.to}</strong></div>
-      <div class="info"><span>Тариф</span><strong>${order.tariff}</strong></div>
-      <div class="info"><span>Стоимость</span><strong>${order.price} ₸</strong></div>
-      <p class="muted">Это демонстрационный заказ. Реальный водитель не вызывается.</p>
-    `,"Посмотреть водителя",()=>{
-      showDriver(order);
-    });
-  }catch(error){
-    toast(error.message||"Не удалось построить маршрут");
-  }finally{
-    btn.disabled=false;
-    btn.textContent="Заказать такси";
-  }
-};
-
-function showDriver(order){
-  showModal("Водитель найден!",`
-    <div class="driver">
-      <div class="avatar">👨🏻</div>
-      <div><strong>Азамат С.</strong><div class="muted">⭐ 4.9 · Водитель NUR TAXI</div></div>
-    </div>
-    <div class="info"><span>Автомобиль</span><strong>${order.tariff==="Бизнес"?"Toyota Camry":"Hyundai Accent"}</strong></div>
-    <div class="info"><span>Госномер</span><strong>777 NUR 12</strong></div>
-    <div class="info"><span>Прибытие</span><strong>4 минуты</strong></div>
-    <div class="status">🚕 Водитель направляется к вам</div>
-    <p class="muted">Водитель и поездка вымышленные. Экран создан для презентации.</p>
-  `,"Завершить демо",()=>{
-    showModal("Поездка завершена",`
-      <h2 style="text-align:center">Спасибо за поездку!</h2>
-      <div class="info"><span>Оплата</span><strong>${order.payment}</strong></div>
-      <div class="info"><span>Итого</span><strong>${order.price} ₸</strong></div>
-      <div class="status">⭐ ⭐ ⭐ ⭐ ⭐<br>Оценка поездки</div>
-    `,"На главную");
-  });
-}
-
-$("historyBtn").onclick=()=>{
-  let html=orders.length?orders.map(o=>`
-    <div class="driver"><div>🚕</div><div>
-      <strong>${o.from} → ${o.to}</strong>
-      <div class="muted">${o.date}</div>
-      <strong>${o.price} ₸ · ${o.tariff}</strong>
-    </div></div>`).join(""):"<p>У вас пока нет заказов.</p>";
-  showModal("История заказов",html,"Хорошо");
-};
-
-$("profileBtn").onclick=()=>{
-  showModal("Профиль",`
-    <div class="driver"><div class="avatar">👤</div><div><strong>Пассажир NUR TAXI</strong><div class="muted">Демо-аккаунт</div></div></div>
-    <div class="info"><span>Город</span><strong>Актау</strong></div>
-    <div class="info"><span>Всего заказов</span><strong>${orders.length}</strong></div>
-    <div class="info"><span>Версия приложения</span><strong>1.0 Demo</strong></div>
-  `,"Готово");
-};
-
-$("homeBtn").onclick=()=>{
-  $("modal").classList.remove("show");
-  window.scrollTo({top:0,behavior:"smooth"});
-};
-
-$("langBtn").onclick=()=>{
-  language=language==="ru"?"kz":"ru";
-  $("langBtn").textContent=language.toUpperCase();
-  if(language==="kz"){
-    $("cityText").textContent="Сіздің қалаңыз — Ақтау";
-    $("routeTitle").textContent="Қайда барамыз?";
-    $("tariffTitle").textContent="Тарифті таңдаңыз";
-    $("paymentText").textContent="Төлем тәсілі";
-    $("costText").textContent="Жол ақысы";
-    $("orderBtn").textContent="Такси шақыру";
-    $("geoBtn").textContent="◎ Менің орналасқан жерім";
-  }else{
-    $("cityText").textContent="Ваш город — Актау";
-    $("routeTitle").textContent="Куда едем?";
-    $("tariffTitle").textContent="Выберите тариф";
-    $("paymentText").textContent="Способ оплаты";
-    $("costText").textContent="Стоимость поездки";
-    $("orderBtn").textContent="Заказать такси";
-    $("geoBtn").textContent="◎ Моё местоположение";
-  }
-};
-
-</script>
+<script src="./pricing.js"></script>
+<script src="./orders.js"></script>
+<script src="./map.js"></script>
+<script src="./driver.js"></script>
+<script src="./admin.js"></script>
+<script src="./app.js"></script>
 </body>
 </html>
